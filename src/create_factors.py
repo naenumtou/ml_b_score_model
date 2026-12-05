@@ -300,7 +300,7 @@ def create_balance_features(
     if init_col is None:
         pass
     else:
-        df[f"{feature_col}_to_{init_col}"] = df[feature_col] / df[init_col]
+        df[f"{feature_col}_to_{init_col}"] = _safe_div(df[feature_col], df[init_col])
     
     # Average balance to longer windows where s < w
     for w in month_ranges:
@@ -410,9 +410,9 @@ def create_due_ovd_features(
     if init_col is None:
         pass
     else:
-        df[f"{feature_col}_to_{init_col}"] = df[feature_col] / df[init_col]
+        df[f"{feature_col}_to_{init_col}"] = _safe_div(df[feature_col], df[init_col])
         for w in range(1, (max(month_ranges) // 2) + 1):
-            df[f"{feature_col}{w}_to_{init_col}"] = df[f"{feature_col}{w}"] / df[init_col]
+            df[f"{feature_col}{w}_to_{init_col}"] = _safe_div(df[f"{feature_col}{w}"], df[init_col])
         
     # Average due amount to longer windows where s < w
     for w in month_ranges:

@@ -96,8 +96,10 @@ def save_data(
     Save a pandas DataFrame to R2 as Parquet.
 
     Description:
-        Without partition_by, writes a single file to <path>/data.parquet
-        so that load_data() reads it back from the same folder. With
+        Without partition_by, writes a single file named after the folder,
+        <path>/<folder>.parquet (e.g. "processed/pd_sample" -->
+        processed/pd_sample/pd_sample.parquet), so that load_data() reads
+        it back from the same folder. With
         partition_by, writes Hive-style partition folders under <path>/.
         Files with the same name are overwritten; existing partitions
         not present in df are left untouched.
@@ -123,6 +125,8 @@ def save_data(
             f"(FORMAT parquet, PARTITION_BY ({partition_cols}), OVERWRITE_OR_IGNORE)"
         )
     else:
-        con.execute(f"COPY tmp_df TO 'r2://{BUCKET}/{path}/data.parquet' (FORMAT parquet)")
+        folder = path.rstrip("/")
+        file_name = folder.split("/")[-1]
+        con.execute(f"COPY tmp_df TO 'r2://{BUCKET}/{folder}/{file_name}.parquet' (FORMAT parquet)")
 
     con.unregister("tmp_df")
