@@ -1,7 +1,22 @@
-# Data access
+# Data storage
 
-- Data is stored in the Cloudflare R2 bucket `ds-data`, not in this repository.
-- Load data with `get_connection()` and `load_data()` from `src/data_io.py`.
+## Location
+- Large data is stored in the Cloudflare R2 bucket `ds-data`, not in this repository.
+- Credentials are provided as Codespaces secrets (`R2_ACCOUNT_ID`, `R2_KEY_ID`, `R2_SECRET`). Never print, log or hard-code them.
+
+## Reading data
+- Load data with `get_connection()` and `load_data()` from `src/data_io.py`. Do not read R2 with any other method.
 - Raw datasets: `raw/application_data`, `raw/loan_transaction`, `raw/recovery_transaction`, `raw/usedcar_transaction`.
-- Write outputs only to `processed/` using `save_data()`. Never write to or delete anything under `raw/`.
+
+## Writing data
+- Save outputs with `save_data()` to `processed/<dataset_name>/`, one folder per dataset. Never save two datasets into the same folder.
+- The file in each folder is named after the folder with its extension, e.g. `processed/behaviour_factors/behaviour_factors.parquet`. `save_data()` applies this automatically.
+- Processed datasets are shared across projects. Prefix project-specific datasets with the project name, e.g. `processed/pd_scorecard_train`.
+- Before writing, check that the target folder does not already exist. If it exists, stop and ask before overwriting.
+- Never write to or delete anything under `raw/`.
 - R2 has no recycle bin. Deleted or overwritten files cannot be recovered.
+
+## Small files in this repository
+- Small CSV outputs (e.g. summary tables, model parameters) are saved under `data/processed/<name>.csv` and committed to GitHub, not to R2.
+- Never commit Parquet files or any file larger than 10 MB.
+- Before committing notebooks, clear outputs that display row-level data.
