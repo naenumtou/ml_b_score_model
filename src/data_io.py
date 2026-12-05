@@ -93,16 +93,17 @@ def save_data(
 ) -> None:
 
     """
-    Save a pandas DataFrame to R2 as Parquet.
+    Save a pandas DataFrame to R2 as Parquet, named after its folder.
 
     Description:
-        Without partition_by, writes a single file named after the folder,
-        <path>/<folder>.parquet (e.g. "processed/pd_sample" -->
-        processed/pd_sample/pd_sample.parquet), so that load_data() reads
-        it back from the same folder. With
-        partition_by, writes Hive-style partition folders under <path>/.
-        Files with the same name are overwritten; existing partitions
-        not present in df are left untouched.
+        The file name is taken from the last folder in path. Without
+        partition_by, writes a single file to <path>/<folder>.parquet
+        (e.g. "processed/pd_sample" --> processed/pd_sample/pd_sample.parquet).
+        With partition_by, writes Hive-style partition folders under
+        <path>/ with files named <folder>_0.parquet, <folder>_1.parquet,
+        and so on. In both cases load_data() reads the dataset back from
+        the same folder. Files with the same name are overwritten;
+        existing partitions not present in df are left untouched.
 
     Args:
         con (duckdb.DuckDBPyConnection)     : Connection from get_connection().
@@ -114,6 +115,10 @@ def save_data(
         None: Data is written to R2.
     """
 
+    # Use folder name as file name
+    folder = path.rstrip("/")
+    file_name = folder.split("/")[-1]
+
     # Expose DataFrame to DuckDB
     con.register("tmp_df", df)
 
@@ -121,12 +126,11 @@ def save_data(
     if partition_by:
         partition_cols = ", ".join(partition_by)
         con.execute(
-            f"COPY tmp_df TO 'r2://{BUCKET}/{path}' "
-            f"(FORMAT parquet, PARTITION_BY ({partition_cols}), OVERWRITE_OR_IGNORE)"
+            f"COPY tmp_df TO 'r2://{BUCKET}/{folder}' "
+            f"(FORMAT parquet, PARTITION_BY ({partition_cols}), "
+            f"FILENAME_PATTERN '{file_name}_{{i}}', OVERWRITE_OR_IGNORE)"
         )
     else:
-        folder = path.rstrip("/")
-        file_name = folder.split("/")[-1]
         con.execute(f"COPY tmp_df TO 'r2://{BUCKET}/{folder}/{file_name}.parquet' (FORMAT parquet)")
 
     con.unregister("tmp_df")
