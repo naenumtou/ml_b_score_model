@@ -65,7 +65,8 @@ def _consecutive_run_vectorised(
     df: pd.DataFrame,
     base: str,
     window: int,
-    threshold: int
+    threshold: float,
+    operator: str = 'eq'
 ) -> np.ndarray:
     
     """
@@ -73,31 +74,31 @@ def _consecutive_run_vectorised(
 
     Description:
         Counting the longest consecutive months based on the condition.
-        E.g., 'base{i} >= threshold' or 'base{i} == threshold'
+        E.g., 'base{i} == threshold' or 'base{i} > threshold'
         Fully vectorised with NumPy — avoids the slow row-by-row Python loop.
 
     Args:
         df (pd.DataFrame)   : Input dataframe.
         base (str)          : The input features that need to count.
         window (int)        : The observing windows.
-        threshold (int)     : The value of interest.
+        threshold (float)   : The value of interest.
+        operator (str)      : Comparison against threshold: 'eq', 'ge' or 'gt' (Default: 'eq').
 
     Returns:
         np.ndarray: A 1-D numpy array of length len(df).
 
     Notes:
-        - N/A.
+        - Missing lag values (NaN) never satisfy the condition.
     """
     
+    ops = {'eq': np.equal, 'ge': np.greater_equal, 'gt': np.greater}
+    if operator not in ops:
+        raise ValueError(f"operator must be one of {list(ops)}, got '{operator}'.")
+
     cols = _lag_cols(base, window)
 
     # Shape: (n_rows, window)  — True where condition holds
-    if threshold == 1:
-        arr = df[cols].values >= threshold
-    elif threshold == 2:
-        arr = df[cols].values == threshold
-    else:
-        print("No target found. Recheck parameters.")
+    arr = ops[operator](df[cols].to_numpy(dtype = float), threshold)
 
     n_rows, n_cols = arr.shape
     run = np.zeros(n_rows, dtype = np.int32)
@@ -467,9 +468,9 @@ def create_pay_features(
         n_partial_pay_{w}           Number of months that partial payment made over last w months (1 = partial payment)
         n_fully_pay_{w}             Number of months that fully payment made over last w months (2 = fully payment)
         n_over_pay_{w}              Number of months that over payment made over last w months (3 = over payment)
-        n_fully_to_n_partial_{w}    Number of fully to partial payments over last w months (returns -1 if both zero)
-        n_over_to_n_fully_{w}       Number of over to fully payments over last w months (returns -1 if both zero)
-        any_pmt_run_{w}             Longest consecutive count on any payment made (pay types >= 1)
+        n_fully_to_n_partial_{w}    Share of fully payments: n_fully / (n_fully + n_partial) over last w months (returns -1 if both zero)
+        n_over_to_n_fully_{w}       Share of over payments: n_over / (n_over + n_fully) over last w months (returns -1 if both zero)
+        any_pmt_run_{w}             Longest consecutive count on any payment made (pay amount > 0)
         full_pmt_run_{w}            Longest consecutive count on full payment made (pay types == 2)
         
     Args:
@@ -514,34 +515,35 @@ def create_pay_features(
         for code, label in enumerate(["partial", "fully", "over"], start = 1):
             df[f"n_{label}_{feature_col[0]}_{w}"] = window.eq(code).sum(axis = 1)
 
-        # Ratio fully / partial --> returns −1 when both zero
-        both_zero = (df[f"n_fully_{feature_col[0]}_{w}"] == 0) & (df[f"n_partial_{feature_col[0]}_{w}"] == 0)
+        # Share fully / (fully + partial) in [0, 1] --> returns −1 when both zero
+        n_fully = df[f"n_fully_{feature_col[0]}_{w}"]
+        n_partial = df[f"n_partial_{feature_col[0]}_{w}"]
+        n_over = df[f"n_over_{feature_col[0]}_{w}"]
         df[f"n_fully_to_n_partial_{w}"] = np.where(
-            both_zero,
+            (n_fully + n_partial) == 0,
             -1,
-            _safe_div(df[f"n_fully_{feature_col[0]}_{w}"], df[f"n_partial_{feature_col[0]}_{w}"]),
+            _safe_div(n_fully, n_fully + n_partial),
         )
 
-        # Ratio over / fully --> returns −1 when both zero
-        both_zero = (df[f"n_over_{feature_col[0]}_{w}"] == 0) & (df[f"n_fully_{feature_col[0]}_{w}"] == 0)
+        # Share over / (over + fully) in [0, 1] --> returns −1 when both zero
         df[f"n_over_to_n_fully_{w}"] = np.where(
-            both_zero,
+            (n_over + n_fully) == 0,
             -1,
-            _safe_div(df[f"n_over_{feature_col[0]}_{w}"], df[f"n_fully_{feature_col[0]}_{w}"]),
+            _safe_div(n_over, n_over + n_fully),
         )
 
     # Covert to caterogical
     for w in month_ranges:
-        cat_type = CategoricalDtype(categories = [i for i in range(1, w + 1)], ordered = True)
+        cat_type = CategoricalDtype(categories = [i for i in range(0, w + 1)], ordered = True) #Start from 0 when count not match
         for _, label in enumerate(["partial", "fully", "over"]):
             df[f"n_{label}_{feature_col[0]}_{w}"] = df[f"n_{label}_{feature_col[0]}_{w}"].astype(cat_type)
 
     # Consecutive-run features (vectorised)
     for w in month_ranges:
-        cat_type = CategoricalDtype(categories = [i for i in range(1, w + 1)], ordered = True)
-        df[f"full_pmt_run_{w}"] = _consecutive_run_vectorised(df, feature_col[1], w, threshold = 2)
+        cat_type = CategoricalDtype(categories = [i for i in range(0, w + 1)], ordered = True) #Start from 0 when no run
+        df[f"full_pmt_run_{w}"] = _consecutive_run_vectorised(df, feature_col[1], w, threshold = 2, operator = 'eq')
         df[f"full_pmt_run_{w}"] = df[f"full_pmt_run_{w}"].astype(cat_type)
-        df[f"any_pmt_run_{w}"]  = _consecutive_run_vectorised(df, feature_col[1], w, threshold = 1)
+        df[f"any_pmt_run_{w}"]  = _consecutive_run_vectorised(df, feature_col[0], w, threshold = 0, operator = 'gt')
         df[f"any_pmt_run_{w}"] = df[f"any_pmt_run_{w}"].astype(cat_type)
 
     return df
@@ -562,7 +564,7 @@ def create_delinquency_features(
         max_del_{w}                 Maximum delinquency status over last w months.
         ever_{x|30|60|90}_dpd_{w}   A contract has overdue days more than (x) days over last w months.
         n_{x|30|60|90}_dpd_{w}      Number of times that overdue days more than (x) day days over last w months.
-        n_month_last_{x|30|60|90}   Months since last event --> return 0 if never reach.
+        n_month_last_{x|30|60|90}   Months since last status >= (x) --> return 0 if never reach.
         delq_{x|30|60|90}_run_{w}   Longest consecutive months thatoverdue days more than (x) days over the last w months.
         
     Args:
@@ -576,7 +578,8 @@ def create_delinquency_features(
 
     Notes:
         - 'n_lags' can be changed.
-        - All features on this function return as CategoricalDtype
+        - All features on this function return as CategoricalDtype.
+        - The raw status column and its lags (del, del1..del{n_lags}) are also converted to CategoricalDtype.
     """
 
     print("=== Processing ===\n[Delinquency features creation]")
@@ -607,7 +610,7 @@ def create_delinquency_features(
     full_window = df[cols].values
     cat_type = CategoricalDtype(categories = [i for i in range(0, n_lags + 1)], ordered = True) #Start from 0 when count not match
     for threshold, label in enumerate(dpd_labels, start = 1):
-        condition = full_window == threshold
+        condition = full_window >= threshold #Consistent with ever_* and n_*_dpd
         any_hit = condition.any(axis = 1)
         df[f"n_month_last_{label}"] = np.where(
             any_hit,
@@ -624,5 +627,11 @@ def create_delinquency_features(
                 df, feature_col, w, threshold = threshold
             )
             df[f"{feature_col}_{label}_run_{w}"] = df[f"{feature_col}_{label}_run_{w}"].astype(cat_type)
+
+    # Raw delinquency status and its lags as categorical (done last: features above need numeric values)
+    status_cols = [feature_col] + [c for c in _lag_cols(feature_col, n_lags) if c in df.columns]
+    cat_type = CategoricalDtype(categories = [i for i in range(0, len(dpd_labels) + 1)], ordered = True) #Possible delinquency values
+    for col in status_cols:
+        df[col] = df[col].astype("Int8").astype(cat_type) #Int8 first: float lags (1.0) would not match int categories
 
     return df
