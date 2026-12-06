@@ -11,7 +11,7 @@
 ## Writing data
 - Save outputs with `save_data()` to `processed/<dataset_name>/`, one folder per dataset. Never save two datasets into the same folder.
 - The file in each folder is named after the folder with its extension, e.g. `processed/behaviour_factors/behaviour_factors.parquet`. `save_data()` applies this automatically.
-- Processed datasets are shared across projects. Prefix project-specific datasets with the project name, e.g. `processed/pd_scorecard_train`.
+- Processed datasets are shared across projects. Never choose a dataset name yourself: ask the user for the name before writing.
 - Before writing, check that the target folder does not already exist. If it exists, stop and ask before overwriting.
 - Never write to or delete anything under `raw/`.
 - R2 has no recycle bin. Deleted or overwritten files cannot be recovered.
@@ -19,4 +19,4 @@
 ## Small files in this repository
 - Small CSV outputs (e.g. summary tables, model parameters) are saved under `data/processed/<name>.csv` and committed to GitHub, not to R2.
 - Never commit Parquet files or any file larger than 10 MB.
-- Before committing notebooks, clear outputs that display row-level data.
+- Notebook outputs, including row-level previews such as `df.head()`, may be committed.
