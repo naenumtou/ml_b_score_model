@@ -38,15 +38,16 @@ def run_boruta(
     Returns:
         list            : List of selected features.
         pd.DataFrame    : Summary of Features Importance of all features for documenation.
+                          Columns --> [feature, importance, shadow_importance]
 
     Notes:
-        - The cut-off threshold is used .max() that can be relaxed if a few features passed.
-        - The relaxing criteria can be .mean(), xx% of .max(), ect.
-        - This function is using xx% of .max() to allow more features.
+        - The cut-off threshold is xx% (pass_threshold) of .mean() of shadow features importance.
+        - The stricter criteria can be .max() or xx% of .max().
+        - This function is using xx% of .mean() to allow more features.
     """
 
     print("=== Processing ===\n[Features selection by LightGBM]")
-    print(f"Total features: {X_encoded.shape[1]}\nTotal shadow features: {X_encoded.shape[1] * 2}")
+    print(f"Total features: {X_encoded.shape[1]}\nTotal shadow features: {X_encoded.shape[1]}")
 
     X_shadow = X_encoded.apply(
         lambda x: x.sample(frac = 1, random_state = random_state).values
@@ -76,7 +77,7 @@ def run_boruta(
             'index': 'feature'
         }
     )
-    features_imp_output['importance'] = features_imp[X_shadow.columns].tolist()
+    features_imp_output['shadow_importance'] = features_imp[X_shadow.columns].values
     features_imp_output = features_imp_output.sort_values(
         by = ['importance'],
         ascending = False,

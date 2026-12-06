@@ -19,4 +19,5 @@
 ## Small files in this repository
 - Small CSV outputs (e.g. summary tables, model parameters) are saved under `data/processed/<name>.csv` and committed to GitHub, not to R2.
 - Never commit Parquet files or any file larger than 10 MB.
+- Trained models (e.g. `model/model.cbm`, `model/model_study.pkl`) are saved under `model/` and committed to GitHub, not to R2.
 - Notebook outputs, including row-level previews such as `df.head()`, may be committed.

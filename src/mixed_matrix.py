@@ -5,7 +5,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from scipy.stats import spearmanr, chi2_contingency
+from scipy.stats import chi2_contingency
 
 warnings.simplefilter(action = 'ignore', category = pd.errors.PerformanceWarning)
 warnings.filterwarnings('ignore', category = RuntimeWarning)
@@ -108,16 +108,18 @@ def build_mixed_correlation(
 
     print("=== Processing ===\n[Correlation matrix for mixed data]")
 
+    # Missing values --> inf to NaN, categorical NaN as -1 (same as model training)
+    X = X.replace([np.inf, -np.inf], np.nan)
+    X[cat_cols] = X[cat_cols].fillna(-1)
+
     cols   = num_cols + cat_cols
     n      = len(cols)
     matrix = np.zeros((n, n))
     col_idx = {c: i for i, c in enumerate(cols)}
     
-    # Numerical vs Numerical --> Spearman correlation
+    # Numerical vs Numerical --> Spearman correlation (pairwise NaN removed)
     if len(num_cols) >= 2:
-        corr_arr, _ = spearmanr(X[num_cols])
-        if len(num_cols) == 2:
-            corr_arr = np.array([[1.0, corr_arr], [corr_arr, 1.0]])
+        corr_arr = X[num_cols].corr(method = 'spearman').fillna(0).values
         for i, c1 in enumerate(num_cols):
             for j, c2 in enumerate(num_cols):
                 matrix[col_idx[c1], col_idx[c2]] = abs(corr_arr[i, j])
@@ -131,7 +133,8 @@ def build_mixed_correlation(
     # Numerical vs Categorical --> Correlation ratio
     for num in num_cols:
         for cat in cat_cols:
-            val = correlation_ratio(X[cat], X[num])
+            mask = X[num].notna()
+            val = correlation_ratio(X.loc[mask, cat], X.loc[mask, num])
             matrix[col_idx[num], col_idx[cat]] = val
             matrix[col_idx[cat], col_idx[num]] = val
     

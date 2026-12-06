@@ -19,7 +19,7 @@ warnings.filterwarnings("ignore", category = TqdmExperimentalWarning)
 def cluster_features(
     corr_matrix: pd.DataFrame,
     distance_threshold: float = 0.3,
-    method: str = 'ward'
+    method: str = 'complete'
 ) -> tuple[np.ndarray, pd.DataFrame]:
     
     """
@@ -36,7 +36,8 @@ def cluster_features(
         distance_threshold (float)  : Threshold for grouping features.
                                     The lower means more cluster, the higher means less cluster.
         method (str)                : The linkage algorithm to use.
-                                    The method = 'ward' uses the Ward variance minimization algorithm.
+                                    The method = 'complete' merges clusters by the farthest pair,
+                                    so every pair in a cluster has distance <= threshold.
 
     Returns:
         np.array        : The linkage matrix for plotting dendrogram

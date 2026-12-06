@@ -3,7 +3,7 @@ import warnings
 import pandas as pd
 import numpy as np
 
-from sklearn.model_selection import KFold
+from sklearn.model_selection import StratifiedGroupKFold
 from category_encoders import TargetEncoder
 from sklearn.experimental import enable_iterative_imputer
 from sklearn.impute import IterativeImputer
@@ -18,6 +18,7 @@ def cats_cv_target_encode(
     X: pd.DataFrame,
     y: pd.Series,
     cols_types: list,
+    groups: pd.Series,
     n_splits: int = 5,
     smoothing: float = 10.0,
     random_state: int = 42,
@@ -31,11 +32,13 @@ def cats_cv_target_encode(
         The target encoding is selected to use as the transformer.
         The Leakage-safe Target Encoding by K-Fold cross validation encoding.
         The features are encoded by target from other folds (NOT Target from own fold).
+        Folds are split by contract (groups), so all transactions of a contract are in the same fold.
 
     Args:
         X (pd.DataFrame)    : Features training data.
         y (pd.DataFrame)    : Target training data.
         cols_types (list)   : List of categorical features.
+        groups (pd.Series)  : Primary key (contract) of each row for group folds.
         n_splits (int)      : Number of folds.
         smoothing (float)   : The amount of mixing of the target mean.
         random_state (int)  : The controls the randomness.
@@ -53,13 +56,13 @@ def cats_cv_target_encode(
 
     X_enc = X.copy()
     global_means = {col: y.mean() for col in cols_types} #Global means calculation for missing values
-    kf = KFold(
+    kf = StratifiedGroupKFold(
         n_splits = n_splits,
         shuffle = True,
         random_state = random_state
     )
 
-    for tr_idx, val_idx in kf.split(X):
+    for tr_idx, val_idx in kf.split(X, y, groups = groups):
         te = TargetEncoder(
             cols = cols_types,
             smoothing = smoothing,

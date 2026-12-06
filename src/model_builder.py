@@ -6,7 +6,7 @@ import optuna
 
 from catboost import CatBoostClassifier
 from sklearn.metrics import roc_auc_score
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import StratifiedGroupKFold
 
 warnings.simplefilter(action = 'ignore', category = pd.errors.PerformanceWarning)
 warnings.filterwarnings('ignore', category = RuntimeWarning)
@@ -17,6 +17,7 @@ def run_optuna(
     X_train,
     y_train,
     cat_cols: list,
+    groups: pd.Series,
     n_trials: int = 50
 ) -> tuple:
         
@@ -31,6 +32,7 @@ def run_optuna(
         X_train (pd.DataFrame)  : The mixed data correlation matrix.
         y_train (pd.Series)     : The mixed data correlation matrix.
         cats_cols (list)        : List of final categorical features that being used to define index in dataframe.
+        groups (pd.Series)      : Primary key (contract) of each row. CV folds are split by contract.
         n_trials (int)          : Number of n estimators for training model.
     
     Returns:
@@ -65,20 +67,19 @@ def run_optuna(
             "random_seed": 42
         }
 
-        cv = StratifiedKFold(n_splits = 5, shuffle = True, random_state = 42)
+        cv = StratifiedGroupKFold(n_splits = 5, shuffle = True, random_state = 42)
         aucs = []
 
-        for tr_idx, val_idx in cv.split(X_train, y_train):
+        for tr_idx, val_idx in cv.split(X_train, y_train, groups = groups):
             X_tr = X_train.iloc[tr_idx]
             X_val = X_train.iloc[val_idx]
             y_tr = y_train.iloc[tr_idx]
             y_val = y_train.iloc[val_idx]
 
             model = CatBoostClassifier(**params)
+            # No early stopping --> validation fold is used only for scoring
             model.fit(
                 X_tr, y_tr,
-                eval_set = (X_val, y_val),
-                early_stopping_rounds = 50,
                 cat_features = cat_cols,
                 verbose = False
             )
