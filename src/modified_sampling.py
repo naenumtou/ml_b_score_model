@@ -42,7 +42,8 @@ def _odr(
 # Monthly ODR
 def _monthly_odr(
     data_group: pd.DataFrame,
-    cons: list
+    cons: list,
+    period_col: str
 ) -> pd.Series:
 
     """
@@ -54,6 +55,7 @@ def _monthly_odr(
     Args:
         data_group (pd.DataFrame)   : Input dataframe.
         cons (list)                 : List of unique primary key from train/test split.
+        period_col (str)            : Period key (index level) for monthly grouping.
 
     Returns:
         pd.Series: A series of monthly ODR from sample.
@@ -63,7 +65,7 @@ def _monthly_odr(
     """ 
 
     s = data_group.loc[cons]
-    g = s.groupby('Monthkey')
+    g = s.groupby(level = period_col)
     return g['y_sum'].sum() / g['y_count'].sum()
 
 # Sort and flag
@@ -333,7 +335,7 @@ def modified_train_test(
         con_train, con_test = train_test_split(con_unique, test_size = test_size, random_state = seed)
 
         train_odr, test_odr = _odr(con_stats, con_train), _odr(con_stats, con_test)
-        train_monthly, test_monthly = _monthly_odr(con_monthly, con_train), _monthly_odr(con_monthly, con_test)
+        train_monthly, test_monthly = _monthly_odr(con_monthly, con_train, period_col), _monthly_odr(con_monthly, con_test, period_col)
 
         d_total = max(
             abs(total_odr - train_odr),
