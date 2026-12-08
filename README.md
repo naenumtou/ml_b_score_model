@@ -46,6 +46,7 @@ ml_scoring_model/
 ├── data/
 │   └── raw/
 │       └── longlistFactor.csv
+├── images/                      #Result charts from 04_score_evaluation
 ├── requirements.txt
 └── README.md
 ```
@@ -154,13 +155,14 @@ The best of 20 Optuna trials gives a cross-validated AUC of 91.85% (depth 5, 665
 
 #### 5.1 Optimized Base Odds and Point of Double Odds (PDO)
 * Calculate Natural Odds: Analyzes the target variable ($y$) to find the ratio of "Good" vs "Bad" customers in the real world.
-* Optimization Loop: Tests various PDO values (10 to 100) to find the "Sweet Spot" where scores are well-separated (high standard deviation) but not excessively capped at the limits (300 or 850).
+* Optimization Loop: Tests PDO values from 10 to 100 (step 5) and keeps those where at most 1% of scores are capped at the limits (0 or 850). Among them, it picks the PDO with the widest spread of the narrower class, the smaller of the standard deviations of "Good" and "Bad" scores, so that both distributions are spread out.
 
 #### 5.2 The Core Transformation
 The engine uses a logarithmic transformation to ensure that as risk decreases, the score increases. The Math Behind the Score:
 * Factor: $PDO / \ln(2)$ - Determines how many points represent a doubling of odds.
 * Offset: $BaseScore - (Factor \times \ln(BaseOdds))$ - Sets the starting point of the scale.
 * Odds Calculation: $(1 - P) / P$ - Converts probability of default into **"Good"** odds.
+> Note: The model is trained with a class weight $w$ on the "Bad" class, which multiplies the predicted odds of bad by $w$. Before scoring, the log-odds are corrected by $\ln(w)$ so that the predicted probability matches the actual bad rate that the base odds are taken from. The same correction is applied to the SHAP base value, so the feature points still add up to the model score.
 > Note: that we calculated the good oods by fixing the direction of risk; the higher risk corresponds to a lower score, and the lower risk to a higher score.
 * ✅ Final Score: $Offset + (Factor \times \ln(Odds))$
 > Note: Therefore, the final score formula must be used (+) operation to retain the score direction as our expectation.
@@ -175,38 +177,43 @@ Once scores are generated, we must decide how to group them. This code supports 
 * 👥 Quantile (Equal Population): Ensures each "bin" or "grade" has the same number of customers.
 * 🔔 Normal Distribution: Uses statistical probability (mean and standard deviation) to set cut-points, focusing more resolution around the average.
 
+The cut-points are computed once on the training data with `find_cutpoints()`, with the outer edges widened to 0 and 850, and then applied unchanged to the testing data and all new scores, so the same score always falls into the same band.
+
 #### 5.4 Back-testing
 * **AUC and GINI**: Measures the discriminatory power of the risk bands by comparing the actual discrimination of the risk bands with the discrimination of a perfect model.
 * **KS Statistic**: Measures the maximum separation between the cumulative distributions of Good and Bad customers.
 * **PSI**: Measure the distributional shift with respect to a risk bands between two sets of populations
 
 ### 6. Result
-> Note: The charts in this section were produced with the previous model version. The charts for the current 6-feature model are in `notebooks/04_score_evaluation.ipynb`.
-
-The score distribution is displayed below:
+The score distribution of the combined training and testing data is displayed below:
 <p align="center">
-<img width="989" height="590" alt="B-Score model แบบใช้ Machine learning model ในการพัฒนา" src="https://github.com/user-attachments/assets/05a2f941-93a2-4d93-bb9d-792f7365e14e" />
+<img width="989" height="590" alt="Score distribution of Good and Bad customers" src="images/score_dist_all.png" />
 </p>
 
 The overall statistical tests by AUC, GINI, and KS are shown below:
 | Statistic | AUC | GINI | KS |
 |-----------|-----| ---- | -- |
-| Result | ✅ 90.77% | ✅ 81.54% | ✅ 70.49% |
+| Result | ✅ 91.82% | ✅ 83.64% | ✅ 70.09% |
 
-> Note: The statistics are measured on the 8 score bands (equal interval) over the combined training and testing data. The scorecard uses a base score of 600, base odds of 22 and a PDO of 100.
+> Note: The statistics are measured on the 8 score bands (equal interval) over the combined training and testing data. The band cut-points are fixed on the training data (437, 496, 555, 614, 673, 732, 791, with outer edges at 0 and 850) and reused for the testing data and all new scores. The scorecard uses a base score of 600, base odds of 22 and a PDO of 35. Scores range from 378 to 850, with 0.51% of the training data capped at the limits.
+
+<p align="center">
+<img width="989" height="590" alt="ROC curve of the score bands" src="images/roc.png" />
+<img width="989" height="590" alt="KS of the score bands" src="images/ks.png" />
+</p>
 
 The back-testing in the monthly interval (same as development) are displayed below:
 <p align="center">
-<img width="1718" height="399" alt="B-Score model แบบใช้ Machine learning model ในการพัฒนา" src="https://github.com/user-attachments/assets/0720d0bc-a303-4c3b-9aa5-f8c829be86b9" />
+<img width="1718" height="399" alt="Monthly AUC, GINI and KS" src="images/classification_monthly.png" />
 </p>
 
-> Note: The model classification abilities are strongly classified risk segments over the time.
+> Note: The score bands classify risk well throughout the period, with monthly AUC around 88%–93%.
 
 <p align="center">
-<img width="1176" height="399" alt="B-Score model แบบใช้ Machine learning model ในการพัฒนา" src="https://github.com/user-attachments/assets/a8eba890-caaa-4288-b2fe-9b8fff5113c1" />
+<img width="1176" height="399" alt="Monthly PSI and score band proportions" src="images/stability_monthly.png" />
 </p>
 
-> Note: Very first of historical point, the data was not stable.
+> Note: PSI stays in the stable zone throughout the period. The very first historical points are slightly less stable.
 
 ## License
 MIT · Built for learning purposes
