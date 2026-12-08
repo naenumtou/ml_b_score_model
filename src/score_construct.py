@@ -135,8 +135,8 @@ def find_best_pdo(
     base_model: CatBoostClassifier,
     X: pd.DataFrame,
     y: pd.Series,
-    base_score: int = 600,
     base_odds: int,
+    base_score: int = 600,
     eps: float = 1e-6,
 ) -> int:
 
@@ -150,8 +150,8 @@ def find_best_pdo(
         base_model (catboost.CatBoostClassifier)    : The trained model from best parameters.
         X (pd.DataFrame)                            : The input of features for scoring.
         y (pd.Series)                               : The input of target for scoring.
-        base_score (int)                            : The base score is the score assigned when the odds equal the base odds.
         base_odds (int)                             : Base odds represent the reference odds of being Good vs Bad at the base score.
+        base_score (int)                            : The base score is the score assigned when the odds equal the base odds.
         eps (float)                                 : Minimal number to avoid divide by zero.
 
     Returns:

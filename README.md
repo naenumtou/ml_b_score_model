@@ -33,7 +33,8 @@ ml_scoring_model/
 │   ├── 03_modeling.ipynb
 │   └── 04_score_evaluation.ipynb
 ├── src/
-│   ├── create_factor.py
+│   ├── data_io.py
+│   ├── create_factors.py
 │   ├── modified_sampling.py
 │   ├── features_prep.py
 │   ├── features_selection.py
@@ -42,18 +43,21 @@ ml_scoring_model/
 │   ├── model_builder.py
 │   ├── score_construct.py
 │   └── back_testing.py
-├── data/          
-│   ├── processed/
-|   |   ├── behaviour_factors.parquet            #Not tracked by git
-|   |   ├── train_data.parquet                   #Not tracked by git
-|   |   ├── test_data.parquet                    #Not tracked by git
-|   |   └── usedcar_transaction_score.parquet    #Not tracked by git
+├── data/
 │   └── raw/
-|   |   ├── usedcar_transaction.parquet          #Not tracked by git
-|   └── └── longlistFactor.csv
+│       └── longlistFactor.csv
 ├── requirements.txt
 └── README.md
 ```
+
+Large datasets are stored in the Cloudflare R2 bucket `ds-data`, not in this repository. They are read and written with `get_connection()`, `load_data()` and `save_data()` from `src/data_io.py`:
+
+| Notebook | Reads | Writes |
+|----------|-------|--------|
+| 01_factor_creation | `raw/usedcar_transaction` | `processed/behaviour_factors` |
+| 02_data_sampling | `processed/behaviour_factors` | `processed/behaviour_train`, `processed/behaviour_test` |
+| 03_modeling | `processed/behaviour_train` | `model/model.cbm`, `model/model_study.pkl` |
+| 04_score_evaluation | `processed/behaviour_train`, `processed/behaviour_test`, `processed/behaviour_factors` | `processed/behaviour_score` |
 
 ## Project Details
 ### 1. Overview of Behavioral Factors
@@ -123,7 +127,20 @@ This step represents an advanced feature selection pipeline designed to eliminat
 </p>
 
 #### 4.4 Training Model
-The `run_optuna` function automates hyperparameter optimization for a CatBoost classifier by integrating Optuna with a 5-fold Stratified K-Fold cross-validation strategy. It specifically addresses class imbalance by dynamically calculating a `scale_pos_weight` and explores a multi-dimensional search space—including iterations, depth, and learning rate—to maximize the mean AUC score. After completing the specified trials, the function automatically re-fits the model using the optimal parameters on the entire training dataset, returning both the finalized production-ready model and the detailed optimization study object.
+The `run_optuna` function automates hyperparameter optimization for a CatBoost classifier by integrating Optuna with a 5-fold Stratified Group K-Fold cross-validation strategy, where all rows of a contract are kept in the same fold to prevent leakage between folds. It specifically addresses class imbalance by dynamically calculating a `scale_pos_weight` and explores a multi-dimensional search space—including iterations, depth, and learning rate—to maximize the mean AUC score. After completing the specified trials, the function automatically re-fits the model using the optimal parameters on the entire training dataset, returning both the finalized production-ready model and the detailed optimization study object.
+
+The final model uses 6 features, one per cluster (cluster distance threshold 0.7):
+
+| No. | Factor | Description |
+|------|--------|-------------|
+| 1 | max_due_3 | The maximum due amount over the last 3 months. |
+| 2 | avg_bal_12_to_max_bal_12 | The average balance over the last 12 months to the maximum balance over the last 12 months. |
+| 3 | avg_pay_12_to_due | The average repayment over the last 12 months to the due amount. |
+| 4 | del5 | The delinquency status lagged 5 months. |
+| 5 | min_pay_3_to_due | The minimum repayment over the last 3 months to the due amount. |
+| 6 | n_month_last_30 | The number of months since the last status of 30 days past due or more (0 if never reached). |
+
+The best of 20 Optuna trials gives a cross-validated AUC of 91.85% (depth 5, 665 iterations, learning rate 0.0305).
 
 <p align="center">
 <img width="1408" height="768" alt="B-Score model แบบใช้ Machine learning model ในการพัฒนา" src="https://github.com/user-attachments/assets/57e84f94-b2c9-4cf0-bd19-adcb5e797c0d" />
@@ -164,6 +181,8 @@ Once scores are generated, we must decide how to group them. This code supports 
 * **PSI**: Measure the distributional shift with respect to a risk bands between two sets of populations
 
 ### 6. Result
+> Note: The charts in this section were produced with the previous model version. The charts for the current 6-feature model are in `notebooks/04_score_evaluation.ipynb`.
+
 The score distribution is displayed below:
 <p align="center">
 <img width="989" height="590" alt="B-Score model แบบใช้ Machine learning model ในการพัฒนา" src="https://github.com/user-attachments/assets/05a2f941-93a2-4d93-bb9d-792f7365e14e" />
@@ -172,7 +191,9 @@ The score distribution is displayed below:
 The overall statistical tests by AUC, GINI, and KS are shown below:
 | Statistic | AUC | GINI | KS |
 |-----------|-----| ---- | -- |
-| Result | ✅ 93.32% | ✅ 86.63% | ✅ 73.49% |
+| Result | ✅ 90.77% | ✅ 81.54% | ✅ 70.49% |
+
+> Note: The statistics are measured on the 8 score bands (equal interval) over the combined training and testing data. The scorecard uses a base score of 600, base odds of 22 and a PDO of 100.
 
 The back-testing in the monthly interval (same as development) are displayed below:
 <p align="center">
