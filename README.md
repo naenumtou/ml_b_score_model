@@ -1,6 +1,6 @@
 # ML Scoring Model
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&style=for-the-badge)
+![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python&style=for-the-badge)
 ![Pandas](https://img.shields.io/badge/pandas-Data%20Analysis-purple?logo=pandas&style=for-the-badge)
 ![NumPy](https://img.shields.io/badge/NumPy-Numerical-green?logo=numpy&style=for-the-badge)
 ![Scikit-learn](https://img.shields.io/badge/scikit--learn-ML-orange?logo=scikitlearn&style=for-the-badge)
