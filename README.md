@@ -24,16 +24,19 @@ The workflow follows industry-standard model development practices.
 ## Project Structure
 ```
 ml_scoring_model/
+├── .devcontainer/
+│   └── devcontainer.json                         #Codespaces / Dev Container setup
 ├── model/ 
-│   ├── model.cbm                #Trainned model (.cbm)
-│   └── model_study.pkl          #Study parameters (pkl.)
+│   ├── model.cbm                                 #Trainned model (.cbm)
+│   └── model_study.pkl                           #Study parameters (pkl.)
 ├── notebooks/
 │   ├── 01_factor_creation.ipynb
 │   ├── 02_data_sampling.ipynb
 │   ├── 03_modeling.ipynb
 │   └── 04_score_evaluation.ipynb
 ├── src/
-│   ├── data_io.py
+│   ├── __init__.py
+│   ├── data_io.py                               #R2 connection, load_data() and save_data()
 │   ├── create_factors.py
 │   ├── modified_sampling.py
 │   ├── features_prep.py
@@ -46,7 +49,16 @@ ml_scoring_model/
 ├── data/
 │   └── raw/
 │       └── longlistFactor.csv
-├── images/                      #Result charts from 04_score_evaluation
+├── images/                                      #Result charts from 04_score_evaluation
+│   ├── classification_monthly.png
+│   ├── ks.png
+│   ├── roc.png
+│   ├── score_dist_all.png
+│   ├── score_dist_test.png
+│   ├── score_dist_train.png
+│   ├── stability_monthly.png
+├── CLAUDE.md                                    #Data storage guidelines
+├── LICENSE
 ├── requirements.txt
 └── README.md
 ```
