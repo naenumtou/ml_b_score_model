@@ -1,3 +1,6 @@
 # Python bytecode
 __pycache__/
 *.pyc
+
+# CatBoost training logs
+catboost_info/
